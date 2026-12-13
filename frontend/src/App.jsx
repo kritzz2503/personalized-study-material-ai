@@ -1,11 +1,26 @@
-function App() {
+import { Routes, Route, Link } from "react-router-dom";
+import Navbar from "./components/Navbar";
+import Home from "./pages/Home";
+
+function NotFound() {
   return (
-    <main>
-      <h1>Personalized Study AI</h1>
-      <p>Your personal study and quiz assistant.</p>
-      <button>Start Learning</button>
-    </main>
+    <section className="page">
+      <h1>Page not found</h1>
+      <Link to="/">Go back home</Link>
+    </section>
   );
 }
 
-export default App;
+export default function App() {
+  return (
+    <>
+      <Navbar />
+      <main>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </main>
+    </>
+  );
+}
