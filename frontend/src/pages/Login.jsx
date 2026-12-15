@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { signIn, signUp } from "../lib/authService";
+import { pickNewQuote } from "../lib/quotes";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -56,6 +57,7 @@ export default function Login({ mode = "login" }) {
       } else {
         await signIn({ email, password: values.password });
       }
+      pickNewQuote();
       navigate("/dashboard");
     } catch (err) {
       setServerError(err.message || "Something went wrong. Please try again.");
@@ -67,6 +69,9 @@ export default function Login({ mode = "login" }) {
   return (
     <section className="auth-card">
       <h1>{isRegister ? "Create your account" : "Welcome back"}</h1>
+      <p className="auth-sub">
+        {isRegister ? "Start your personalized study journey." : "Log in to continue learning."}
+      </p>
 
       {serverError && <div className="alert alert-error" role="alert">{serverError}</div>}
       {message && <div className="alert alert-success" role="status">{message}</div>}
