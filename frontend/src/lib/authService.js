@@ -1,16 +1,22 @@
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+import { supabase } from "./supabaseClient";
 
 export async function signIn({ email, password }) {
-  await wait(800);
-  if (password === "wrong") throw new Error("Invalid email or password.");
-  return { ok: true };
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(error.message);
+  return { ok: true, session: data.session };
 }
 
 export async function signUp({ email, password, role }) {
-  await wait(800);
-  return { ok: true, needsConfirmation: false };
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { data: { role } },
+  });
+  if (error) throw new Error(error.message);
+  return { ok: true, needsConfirmation: !data.session };
 }
 
 export async function signOut() {
-  await wait(200);
+  const { error } = await supabase.auth.signOut();
+  if (error) throw new Error(error.message);
 }

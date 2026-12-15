@@ -1,8 +1,9 @@
 import { Routes, Route, Link } from "react-router-dom";
 import Navbar from "./components/Navbar";
+import ProtectedRoute from "./components/ProtectedRoute";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
-import StudentDashboard from "./pages/StudentDashboard";
+import Dashboard from "./pages/Dashboard";
 
 function NotFound() {
   return (
@@ -20,9 +21,16 @@ export default function App() {
       <main>
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login mode="login" />} />
-          <Route path="/register" element={<Login mode="register" />} />
-          <Route path="/dashboard" element={<StudentDashboard />} />
+          <Route path="/login" element={<Login key="login" mode="login" />} />
+          <Route path="/register" element={<Login key="register" mode="register" />} />
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <Dashboard />
+              </ProtectedRoute>
+            }
+          />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
