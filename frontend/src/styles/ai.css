@@ -1,0 +1,24 @@
+.ai-output {
+  margin-top: 20px;
+  padding: 16px 18px;
+  max-height: 60vh;
+  overflow: auto;
+  border-radius: 14px;
+  background: rgba(8, 20, 60, 0.55);
+  border: 1px solid var(--glass-border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.demo-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid #fbbf24;
+  background: rgba(251, 191, 36, 0.18);
+  color: #fde68a;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.test-actions { display: flex; flex-wrap: wrap; gap: 12px; }
