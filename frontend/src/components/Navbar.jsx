@@ -31,6 +31,7 @@ export default function Navbar() {
         {user ? (
           <>
             <NavLink to="/dashboard">Dashboard</NavLink>
+            <NavLink to="/profile">Profile</NavLink>
             <span className="user-email">{user.email} ({role})</span>
             <button type="button" className="btn btn-small btn-outline" onClick={handleLogout}>
               Log out

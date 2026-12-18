@@ -1,5 +1,7 @@
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import QuoteCard from "../components/QuoteCard";
+import "../styles/profile.css";
 
 const FEATURES = [
   { num: "01", title: "Generate Notes", text: "Notes tailored to your level and language.", status: "Coming on Day 8" },
@@ -9,8 +11,9 @@ const FEATURES = [
 ];
 
 export default function StudentDashboard() {
-  const { user } = useAuth();
-  const name = user?.email?.split("@")[0] ?? "there";
+  const { user, profile } = useAuth();
+  const name = profile?.display_name || user?.email?.split("@")[0] || "there";
+  const hasPrefs = Boolean(profile?.subject);
 
   return (
     <section className="page">
@@ -23,6 +26,25 @@ export default function StudentDashboard() {
       </header>
 
       <QuoteCard />
+
+      <section className="prefs-card" aria-label="Learning preferences">
+        <div>
+          <h2>Your learning preferences</h2>
+          {hasPrefs ? (
+            <ul className="chips">
+              <li><span>Subject</span> {profile.subject}</li>
+              <li><span>Level</span> {profile.academic_level}</li>
+              <li><span>Language</span> {profile.language}</li>
+              <li><span>Difficulty</span> {profile.difficulty}</li>
+            </ul>
+          ) : (
+            <p>Set your subject, level and language so notes and quizzes match you.</p>
+          )}
+        </div>
+        <Link to="/profile" className="btn btn-small btn-outline">
+          {hasPrefs ? "Edit profile" : "Complete profile"}
+        </Link>
+      </section>
 
       <div className="card-grid">
         {FEATURES.map((f) => (
