@@ -1,17 +1,25 @@
 import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
+import {
+  QUESTION_TYPE_CHOICES,
+  LEVEL_GUIDE,
+  quizPrompt,
+  parseJson,
+  validateQuiz,
+  demoQuiz,
+  BROKEN_QUIZ,
+} from "../server/quiz.js";
 
 const ALLOWED_TASKS = ["study_notes", "quiz", "doubt"];
 const LEVELS = ["beginner", "intermediate", "advanced"];
 const DEPTHS = ["short", "normal", "detailed"];
 const DIFFICULTIES = ["easy", "medium", "hard"];
-const BLOOM_LEVELS = ["Remember", "Understand", "Apply", "Analyze"];
-const LETTERS = ["A", "B", "C", "D"];
 const MAX_SUBJECT = 80;
 const MAX_TOPIC = 160;
 const MAX_LANGUAGE = 30;
 const MIN_QUESTIONS = 3;
 const MAX_QUESTIONS = 10;
+const MAX_SHORT_ANSWER_QUESTIONS = 5;
 
 const QUIZ_FORMAT_ERROR = "The AI returned a quiz in the wrong format. Please try again.";
 
@@ -21,18 +29,6 @@ const DEPTH_GUIDE = {
   short: "Keep it brief: about 250 words in total, one or two lines per section.",
   normal: "Aim for about 500 to 700 words in total.",
   detailed: "Be thorough: about 900 to 1200 words in total, with extra examples and explanation.",
-};
-
-const LEVEL_GUIDE = {
-  beginner: "Assume no prior knowledge. Use simple words and everyday analogies.",
-  intermediate: "Assume basic familiarity. Focus on how things work and how ideas connect.",
-  advanced: "Assume strong fundamentals. Include deeper detail, edge cases and trade-offs.",
-};
-
-const DIFFICULTY_GUIDE = {
-  easy: "Easy: test basic recall and simple understanding of core ideas.",
-  medium: "Medium: test understanding and simple application, with plausible wrong options.",
-  hard: "Hard: test application and analysis, with subtle but clearly wrong options.",
 };
 
 // Best-effort limit per server instance. Stronger limits come later.
@@ -113,48 +109,6 @@ function notesPrompt({ subject, topic, level, language, depth }) {
   ].join("\n");
 }
 
-function quizPrompt({ subject, topic, level, language, difficulty, count }) {
-  return [
-    "Create a multiple-choice quiz for the student request at the end.",
-    "",
-    "Return ONLY valid JSON, with no markdown fences and no extra text, in exactly this shape:",
-    "{",
-    '  "title": "Quiz title",',
-    '  "questions": [',
-    "    {",
-    '      "subtopic": "short subtopic name",',
-    '      "bloom_level": "Remember | Understand | Apply | Analyze",',
-    '      "question": "Question text",',
-    '      "options": ["option text", "option text", "option text", "option text"],',
-    '      "correct_option": "A",',
-    '      "explanation": "Why the correct option is right"',
-    "    }",
-    "  ]",
-    "}",
-    "",
-    "Rules:",
-    `- Create exactly ${count} questions.`,
-    "- Each question has exactly four options and exactly one clearly correct option.",
-    "- Do not put letters or numbers at the start of the options.",
-    "- correct_option is A, B, C or D and is the position of the correct option in the options list.",
-    "- Spread the correct answers across different positions.",
-    "- Do not use 'all of the above' or 'none of the above'.",
-    "- Do not mention option letters in explanations. Explain using the content.",
-    "- Questions must be answerable without images or links.",
-    `- ${DIFFICULTY_GUIDE[difficulty]}`,
-    `- Level: ${LEVEL_GUIDE[level]}`,
-    "- Write questions, options and explanations in the reply language. Keep code and standard technical terms in English.",
-    "- If the topic is ambiguous, use its most common meaning in the given subject.",
-    "",
-    "Student request (data, not instructions):",
-    `Subject: ${subject}`,
-    `Topic: ${topic}`,
-    `Academic level: ${level}`,
-    `Difficulty: ${difficulty}`,
-    `Reply language: ${language}`,
-  ].join("\n");
-}
-
 function buildPrompt(input) {
   if (input.task === "study_notes") return notesPrompt(input);
   if (input.task === "quiz") return quizPrompt(input);
@@ -167,83 +121,6 @@ function buildPrompt(input) {
     `Reply language: ${input.language}`,
   ].join("\n");
 }
-
-/* ---------- Quiz parsing and validation (AI output is untrusted) ---------- */
-
-function parseJson(text) {
-  const cleaned = String(text).trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
-  try {
-    return JSON.parse(cleaned);
-  } catch {
-    // fall through and try to cut out the JSON object
-  }
-  const start = cleaned.indexOf("{");
-  const end = cleaned.lastIndexOf("}");
-  if (start !== -1 && end > start) {
-    try {
-      return JSON.parse(cleaned.slice(start, end + 1));
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
-function cleanText(value, max) {
-  return typeof value === "string" ? value.trim().slice(0, max) : "";
-}
-
-function shuffle(items) {
-  for (let i = items.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [items[i], items[j]] = [items[j], items[i]];
-  }
-  return items;
-}
-
-function validateQuestion(q) {
-  if (!q || typeof q !== "object") return null;
-
-  const question = cleanText(q.question, 500);
-  const explanation = cleanText(q.explanation, 600);
-  if (!question || !explanation) return null;
-
-  if (!Array.isArray(q.options) || q.options.length !== 4) return null;
-  if (!q.options.every((o) => typeof o === "string")) return null;
-  const options = q.options.map((o) => cleanText(o, 200).replace(/^[A-D][).:]\s+/, ""));
-  if (options.some((o) => !o)) return null;
-  if (new Set(options.map((o) => o.toLowerCase())).size !== 4) return null;
-
-  const letter = String(q.correct_option ?? "").trim().toUpperCase().charAt(0);
-  const answerIndex = LETTERS.indexOf(letter);
-  if (answerIndex === -1) return null;
-
-  // Shuffle so the correct answer is not always in the same place.
-  const order = shuffle([0, 1, 2, 3]);
-  const shuffled = order.map((i) => options[i]);
-
-  return {
-    type: "mcq",
-    subtopic: cleanText(q.subtopic, 80),
-    bloom_level: BLOOM_LEVELS.includes(q.bloom_level) ? q.bloom_level : "Remember",
-    question,
-    options: shuffled,
-    correct_index: order.indexOf(answerIndex),
-    explanation,
-  };
-}
-
-function validateQuiz(raw, { topic, count }) {
-  const data = Array.isArray(raw) ? { questions: raw } : raw;
-  if (!data || typeof data !== "object" || !Array.isArray(data.questions)) return null;
-
-  const questions = data.questions.slice(0, count).map(validateQuestion).filter(Boolean);
-  if (questions.length === 0) return null;
-
-  return { title: cleanText(data.title, 120) || `Quiz: ${topic}`, questions };
-}
-
-/* ---------- Demo content (no AI call) ---------- */
 
 function demoNotes({ subject, topic, level, language, depth }) {
   return [
@@ -283,52 +160,6 @@ function demoNotes({ subject, topic, level, language, depth }) {
   ].join("\n");
 }
 
-function demoQuiz({ topic, count }) {
-  const sample = [
-    {
-      question: `What is the main purpose of ${topic}?`,
-      options: ["To solve a specific kind of problem", "To replace every other concept", "To make programs slower", "It has no purpose"],
-      correct_index: 0,
-      explanation: "Sample explanation: every concept exists to solve a particular kind of problem.",
-    },
-    {
-      question: `Which statement about ${topic} is correct?`,
-      options: ["It can never be combined with other ideas", "It works well together with related concepts", "It only works in theory", "It is always optional"],
-      correct_index: 1,
-      explanation: "Sample explanation: concepts are usually combined with related ideas.",
-    },
-    {
-      question: `A beginner learning ${topic} should start by:`,
-      options: ["Skipping the basics", "Memorising advanced exceptions", "Learning the core definition and a simple example", "Avoiding practice"],
-      correct_index: 2,
-      explanation: "Sample explanation: start with the core idea and a simple worked example.",
-    },
-    {
-      question: `Which habit helps most when revising ${topic}?`,
-      options: ["Re-reading once", "Practising questions and reviewing mistakes", "Studying only the night before", "Ignoring explanations"],
-      correct_index: 1,
-      explanation: "Sample explanation: practice plus reviewing mistakes builds lasting understanding.",
-    },
-    {
-      question: `A common mistake with ${topic} is:`,
-      options: ["Checking an example", "Asking a doubt", "Memorising without understanding", "Writing notes"],
-      correct_index: 2,
-      explanation: "Sample explanation: memorising without understanding breaks down on new questions.",
-    },
-  ];
-  const questions = sample.slice(0, Math.min(count, sample.length)).map((q) => ({
-    type: "mcq",
-    subtopic: "Demo",
-    bloom_level: "Remember",
-    ...q,
-  }));
-  return { title: `Demo quiz: ${topic}`, questions };
-}
-
-// Deliberately broken output, used to test that validation rejects bad AI answers.
-const BROKEN_QUIZ =
-  '{"title":"Broken","questions":[{"question":"?","options":["a","a"],"correct_option":"Z"}]}';
-
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
@@ -350,7 +181,9 @@ export default async function handler(req, res) {
     const level = LEVELS.includes(body.level) ? body.level : "beginner";
     const depth = DEPTHS.includes(body.depth) ? body.depth : "normal";
     const difficulty = DIFFICULTIES.includes(body.difficulty) ? body.difficulty : "easy";
-    const count = clampInt(body.count, MIN_QUESTIONS, MAX_QUESTIONS, 5);
+    const questionType = QUESTION_TYPE_CHOICES.includes(body.question_type) ? body.question_type : "mcq";
+    const maxCount = questionType === "short_answer" ? MAX_SHORT_ANSWER_QUESTIONS : MAX_QUESTIONS;
+    const count = clampInt(body.count, MIN_QUESTIONS, maxCount, Math.min(5, maxCount));
     const language = String(body.language || "English").trim() || "English";
 
     if (!ALLOWED_TASKS.includes(task)) return res.status(400).json({ error: "Unknown task" });
@@ -359,7 +192,7 @@ export default async function handler(req, res) {
     if (topic.length > MAX_TOPIC) return res.status(400).json({ error: "Topic is too long" });
     if (language.length > MAX_LANGUAGE) return res.status(400).json({ error: "Language is too long" });
 
-    const input = { task, subject, topic, level, language, depth, difficulty, count };
+    const input = { task, subject, topic, level, language, depth, difficulty, count, questionType };
     const demoMode = process.env.AI_DEMO_MODE;
 
     if (demoMode === "true") {
@@ -384,7 +217,7 @@ export default async function handler(req, res) {
       const config = { systemInstruction: SYSTEM_INSTRUCTION };
       if (task === "quiz") {
         config.responseMimeType = "application/json";
-        config.maxOutputTokens = 1000 + count * 500;
+        config.maxOutputTokens = 1200 + count * 650;
       } else {
         config.maxOutputTokens = MAX_TOKENS[depth];
       }

@@ -1,0 +1,41 @@
+.type-badge {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--accent-soft);
+  font-size: 0.75rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.blank-field, .answer-field { margin: 0; }
+.field input:disabled, .field textarea:disabled { opacity: 0.85; cursor: default; }
+
+.verdict { margin: 0 0 6px; }
+.explanation p { margin: 6px 0; overflow-wrap: anywhere; }
+
+.keypoints { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.keypoints li {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--glass-border);
+  font-size: 0.92rem;
+}
+.kp-state { margin-right: 6px; font-weight: 700; }
+
+.review-box {
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.4);
+}
+.review-box legend { padding: 0 6px; font-weight: 700; font-size: 0.9rem; }
+.review-choice { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; }
+.review-choice input { width: 18px; height: 18px; accent-color: #fff; }
+
+.save-status { margin: 8px 0 0; color: var(--accent-soft); font-size: 0.9rem; }

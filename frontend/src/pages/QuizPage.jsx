@@ -1,18 +1,29 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { generateQuiz } from "../lib/aiService";
+import { TYPE_LABELS, formatScore, isAnswered, percentOf, scoreQuiz } from "../lib/grading";
+import { useAttemptSaver } from "../hooks/useAttemptSaver";
+import QuestionCard from "../components/QuestionCard";
 import "../styles/profile.css";
 import "../styles/notes.css";
 import "../styles/quiz.css";
+import "../styles/quiz-types.css";
 
 const DIFFICULTIES = [
   { value: "easy", label: "Easy" },
   { value: "medium", label: "Medium" },
   { value: "hard", label: "Hard" },
 ];
+const TYPES = [
+  { value: "mcq", label: "Multiple choice" },
+  { value: "true_false", label: "True or false" },
+  { value: "fill_blank", label: "Fill in the blank" },
+  { value: "short_answer", label: "Short answer" },
+  { value: "mixed", label: "Mixed (all four types)" },
+];
 const COUNTS = [3, 5, 8, 10];
-const LETTERS = ["A", "B", "C", "D"];
+const EMPTY = [];
 
 function feedbackFor(percentage) {
   if (percentage < 50) return "Revise the basics and try an easy quiz.";
@@ -30,18 +41,58 @@ export default function QuizPage() {
     topic: "",
     difficulty: profile?.difficulty || "easy",
     count: 5,
+    question_type: "mcq",
   });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [quiz, setQuiz] = useState(null);
-  const [answers, setAnswers] = useState([]);
+  const [answers, setAnswers] = useState(EMPTY);
+  const [reviews, setReviews] = useState(EMPTY);
   const [submitted, setSubmitted] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [attemptKey, setAttemptKey] = useState(0);
 
   const lastInput = useRef(null);
   const quizHeading = useRef(null);
   const resultHeading = useRef(null);
+
+  const questions = quiz?.questions ?? EMPTY;
+  const total = questions.length;
+  const { results, score } = useMemo(() => scoreQuiz(questions, answers, reviews), [questions, answers, reviews]);
+  const answeredCount = answers.filter(isAnswered).length;
+  const unansweredCount = total - answeredCount;
+  const percentage = percentOf(score, total);
+
+  const saveActive = Boolean(quiz && submitted && !quiz.demo);
+  const saver = useAttemptSaver({
+    active: saveActive,
+    attemptKey,
+    changeKey: reviews.join("|"),
+    payload: saveActive
+      ? {
+          subject: quiz.request.subject,
+          topic: quiz.request.topic,
+          score,
+          total,
+          answers: {
+            version: 1,
+            title: quiz.title,
+            difficulty: quiz.request.difficulty,
+            question_type: quiz.question_type,
+            level: quiz.request.level,
+            language: quiz.request.language,
+            items: questions.map((q, i) => ({
+              question: q,
+              answer: isAnswered(answers[i]) ? answers[i] : null,
+              review: reviews[i] || null,
+              status: results[i].status,
+              points: results[i].points,
+            })),
+          },
+        }
+      : null,
+  });
 
   useEffect(() => {
     if (quiz && !submitted) quizHeading.current?.focus();
@@ -52,7 +103,12 @@ export default function QuizPage() {
   }, [submitted]);
 
   function handleChange(e) {
-    setValues({ ...values, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setValues((prev) => {
+      const next = { ...prev, [name]: value };
+      if (next.question_type === "short_answer" && Number(next.count) > 5) next.count = 5;
+      return next;
+    });
   }
 
   function validate() {
@@ -67,13 +123,16 @@ export default function QuizPage() {
     setLoading(true);
     setError("");
     setQuiz(null);
-    setAnswers([]);
+    setAnswers(EMPTY);
+    setReviews(EMPTY);
     setSubmitted(false);
     setConfirming(false);
+    setAttemptKey((k) => k + 1);
     try {
       const out = await generateQuiz(input);
       setQuiz({ ...out, request: input });
       setAnswers(new Array(out.questions.length).fill(null));
+      setReviews(new Array(out.questions.length).fill(null));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -93,15 +152,24 @@ export default function QuizPage() {
       language,
       difficulty: values.difficulty,
       count: Number(values.count),
+      question_type: values.question_type,
     });
   }
 
-  function selectAnswer(questionIndex, optionIndex) {
+  function selectAnswer(index, value) {
     if (submitted) return;
     setConfirming(false);
     setAnswers((prev) => {
       const next = [...prev];
-      next[questionIndex] = optionIndex;
+      next[index] = value;
+      return next;
+    });
+  }
+
+  function setReview(index, value) {
+    setReviews((prev) => {
+      const next = [...prev];
+      next[index] = value;
       return next;
     });
   }
@@ -114,7 +182,7 @@ export default function QuizPage() {
   function handleQuizSubmit(e) {
     e.preventDefault();
     if (submitted) return;
-    if (answers.some((a) => a === null) && !confirming) {
+    if (unansweredCount > 0 && !confirming) {
       setConfirming(true);
       return;
     }
@@ -122,32 +190,31 @@ export default function QuizPage() {
   }
 
   function retake() {
-    setAnswers(new Array(quiz.questions.length).fill(null));
+    setAnswers(new Array(total).fill(null));
+    setReviews(new Array(total).fill(null));
     setSubmitted(false);
     setConfirming(false);
+    setAttemptKey((k) => k + 1);
   }
 
   function newQuiz() {
     setQuiz(null);
-    setAnswers([]);
+    setAnswers(EMPTY);
+    setReviews(EMPTY);
     setSubmitted(false);
     setConfirming(false);
     setError("");
+    setAttemptKey((k) => k + 1);
     window.scrollTo({ top: 0 });
   }
 
-  const total = quiz ? quiz.questions.length : 0;
-  const score = quiz
-    ? quiz.questions.reduce((sum, q, i) => sum + (answers[i] === q.correct_index ? 1 : 0), 0)
-    : 0;
-  const unansweredCount = answers.filter((a) => a === null).length;
-  const answeredCount = total - unansweredCount;
-  const percentage = total === 0 ? 0 : Math.round((score / total) * 100);
+  const maxForType = values.question_type === "short_answer" ? 5 : 10;
+  const hasEstimate = results.some((r) => r.estimated);
 
   return (
     <section className="form-card quiz-card">
       <h1>Practice quiz</h1>
-      <p className="auth-sub">Multiple-choice questions with instant scoring and explanations.</p>
+      <p className="auth-sub">Questions with instant scoring and explanations.</p>
 
       {!quiz && (
         <>
@@ -183,6 +250,13 @@ export default function QuizPage() {
                 </div>
 
                 <div className="field">
+                  <label htmlFor="question_type">Question type</label>
+                  <select id="question_type" name="question_type" value={values.question_type} onChange={handleChange}>
+                    {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                  </select>
+                </div>
+
+                <div className="field">
                   <label htmlFor="difficulty">Difficulty</label>
                   <select id="difficulty" name="difficulty" value={values.difficulty} onChange={handleChange}>
                     {DIFFICULTIES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
@@ -192,8 +266,11 @@ export default function QuizPage() {
                 <div className="field">
                   <label htmlFor="count">Number of questions</label>
                   <select id="count" name="count" value={values.count} onChange={handleChange}>
-                    {COUNTS.map((c) => <option key={c} value={c}>{c}</option>)}
+                    {COUNTS.filter((c) => c <= maxForType).map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
+                  {values.question_type === "short_answer" && (
+                    <span className="hint">Short-answer quizzes have at most 5 questions.</span>
+                  )}
                 </div>
               </div>
 
@@ -235,6 +312,7 @@ export default function QuizPage() {
           <ul className="chips">
             <li><span>Subject</span> {quiz.request.subject}</li>
             <li><span>Topic</span> {quiz.request.topic}</li>
+            <li><span>Type</span> {TYPE_LABELS[quiz.question_type] || "Multiple choice"}</li>
             <li><span>Difficulty</span> {quiz.request.difficulty}</li>
             <li><span>Questions</span> {total}</li>
           </ul>
@@ -249,14 +327,32 @@ export default function QuizPage() {
             <section className="score-card" aria-labelledby="score-title">
               <h2 id="score-title" ref={resultHeading} tabIndex={-1}>Your result</h2>
               <p className="score-big">
-                {score} / {total} <span>({percentage}%)</span>
+                {formatScore(score)} / {total} <span>({percentage}%)</span>
               </p>
               <p>{feedbackFor(percentage)}</p>
               <p className="hint">
                 Based on this quiz only, not a measure of your ability.
                 {unansweredCount > 0 &&
                   ` ${unansweredCount} unanswered ${unansweredCount === 1 ? "question was" : "questions were"} counted as incorrect.`}
+                {hasEstimate && " Short-answer scores marked as estimates can be adjusted in the review boxes below."}
               </p>
+
+              <p className="save-status" role="status">
+                {quiz.demo && "Demo results are not saved."}
+                {!quiz.demo && saver.saveState === "saving" && "Saving your result..."}
+                {!quiz.demo && saver.saveState === "saved" && (
+                  <>Result saved to your library. <Link to="/library">Open library</Link></>
+                )}
+                {!quiz.demo && saver.saveState === "error" && (
+                  <>
+                    Could not save your result.{" "}
+                    <button type="button" className="btn btn-small btn-outline" onClick={saver.retrySave}>
+                      Retry save
+                    </button>
+                  </>
+                )}
+              </p>
+
               <div className="quiz-actions">
                 <button type="button" className="btn" onClick={retake}>Try again</button>
                 <button type="button" className="btn btn-outline" onClick={newQuiz}>New quiz</button>
@@ -266,52 +362,20 @@ export default function QuizPage() {
           )}
 
           <form onSubmit={handleQuizSubmit} noValidate>
-            {quiz.questions.map((q, qi) => {
-              const picked = answers[qi];
-              const isCorrect = submitted && picked === q.correct_index;
-              return (
-                <fieldset className="question" key={qi}>
-                  <legend>Question {qi + 1} of {total}</legend>
-                  <p className="question-text">{q.question}</p>
-
-                  <div className="options">
-                    {q.options.map((opt, oi) => {
-                      const chosen = picked === oi;
-                      const isAnswer = submitted && oi === q.correct_index;
-                      const isWrongPick = submitted && chosen && !isAnswer;
-                      const classes = ["option", chosen ? "selected" : "", isAnswer ? "correct" : "", isWrongPick ? "wrong" : ""]
-                        .filter(Boolean)
-                        .join(" ");
-                      return (
-                        <label className={classes} key={oi}>
-                          <input
-                            type="radio"
-                            name={`q-${qi}`}
-                            value={oi}
-                            checked={chosen}
-                            onChange={() => selectAnswer(qi, oi)}
-                            disabled={submitted}
-                          />
-                          <span className="option-letter" aria-hidden="true">{LETTERS[oi]}</span>
-                          <span className="option-text">{opt}</span>
-                          {isAnswer && <span className="option-tag">Correct answer</span>}
-                          {isWrongPick && <span className="option-tag">Your answer (incorrect)</span>}
-                        </label>
-                      );
-                    })}
-                  </div>
-
-                  {submitted && (
-                    <div className="explanation">
-                      <strong>
-                        {picked === null ? "Not answered. " : isCorrect ? "Correct. " : "Incorrect. "}
-                      </strong>
-                      {q.explanation}
-                    </div>
-                  )}
-                </fieldset>
-              );
-            })}
+            {questions.map((q, qi) => (
+              <QuestionCard
+                key={qi}
+                question={q}
+                index={qi}
+                total={total}
+                answer={answers[qi]}
+                onAnswer={(value) => selectAnswer(qi, value)}
+                submitted={submitted}
+                result={results[qi]}
+                review={reviews[qi]}
+                onReview={(value) => setReview(qi, value)}
+              />
+            ))}
 
             {!submitted && (
               <>
