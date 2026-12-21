@@ -2,9 +2,10 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import QuoteCard from "../components/QuoteCard";
 import "../styles/profile.css";
+import "../styles/notes.css";
 
 const FEATURES = [
-  { num: "01", title: "Generate Notes", text: "Notes tailored to your level and language.", status: "Coming on Day 8" },
+  { num: "01", title: "Generate Notes", text: "Notes tailored to your level and language.", status: "Available", to: "/notes" },
   { num: "02", title: "Create Quiz", text: "Practise with instantly scored questions.", status: "Coming on Day 10" },
   { num: "03", title: "Ask Doubt", text: "Get clear explanations and follow-ups.", status: "Coming on Day 17" },
   { num: "04", title: "My Progress", text: "Scores by topic and revision tips.", status: "Coming on Day 14" },
@@ -47,14 +48,21 @@ export default function StudentDashboard() {
       </section>
 
       <div className="card-grid">
-        {FEATURES.map((f) => (
-          <article className="card" key={f.num}>
-            <span className="card-num">{f.num}</span>
-            <h2>{f.title}</h2>
-            <p>{f.text}</p>
-            <span className="status">{f.status}</span>
-          </article>
-        ))}
+        {FEATURES.map((f) => {
+          const content = (
+            <>
+              <span className="card-num">{f.num}</span>
+              <h2>{f.title}</h2>
+              <p>{f.text}</p>
+              <span className={f.to ? "status status-live" : "status"}>{f.status}</span>
+            </>
+          );
+          return f.to ? (
+            <Link className="card card-link" to={f.to} key={f.num}>{content}</Link>
+          ) : (
+            <article className="card" key={f.num}>{content}</article>
+          );
+        })}
       </div>
     </section>
   );

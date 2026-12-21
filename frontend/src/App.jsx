@@ -5,7 +5,7 @@ import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Profile from "./pages/Profile";
-import AiTest from "./pages/AiTest";
+import NotesPage from "./pages/NotesPage";
 
 function NotFound() {
   return (
@@ -34,8 +34,8 @@ export default function App() {
             element={<ProtectedRoute><Profile /></ProtectedRoute>}
           />
           <Route
-            path="/ai-test"
-            element={<ProtectedRoute><AiTest /></ProtectedRoute>}
+            path="/notes"
+            element={<ProtectedRoute><NotesPage /></ProtectedRoute>}
           />
           <Route path="*" element={<NotFound />} />
         </Routes>
