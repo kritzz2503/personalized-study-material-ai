@@ -6,7 +6,7 @@ import "../styles/notes.css";
 
 const FEATURES = [
   { num: "01", title: "Generate Notes", text: "Notes tailored to your level and language.", status: "Available", to: "/notes" },
-  { num: "02", title: "Create Quiz", text: "Practise with instantly scored questions.", status: "Coming on Day 10" },
+  { num: "02", title: "Create Quiz", text: "Practise with instantly scored questions.", status: "Available", to: "/quiz" },
   { num: "03", title: "Ask Doubt", text: "Get clear explanations and follow-ups.", status: "Coming on Day 17" },
   { num: "04", title: "My Progress", text: "Scores by topic and revision tips.", status: "Coming on Day 14" },
 ];

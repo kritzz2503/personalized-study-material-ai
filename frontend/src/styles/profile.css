@@ -2,8 +2,8 @@
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
 }
 
 .form-card { width: min(720px, 100%); margin: 20px auto; padding: 30px; border-radius: 24px; }
@@ -30,8 +30,8 @@
   padding: 11px 12px;
   min-height: 96px;
   border-radius: 12px;
-  border: 1px solid rgba(147, 197, 253, 0.38);
-  background: rgba(8, 20, 60, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: var(--panel-bg);
   color: #fff;
   font: inherit;
   resize: vertical;
@@ -39,8 +39,8 @@
 }
 .field textarea:focus {
   outline: none;
-  border-color: var(--blue-300);
-  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.4);
+  border-color: #fff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.28);
 }
 .hint { margin-top: 5px; color: var(--muted); font-size: 0.85rem; }
 
@@ -56,13 +56,14 @@
 }
 .prefs-card h2 { margin: 0 0 8px; font-size: 1.1rem; }
 .prefs-card p { margin: 0; color: var(--muted); }
+
 .chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
 .chips li {
   padding: 5px 12px;
   border-radius: 999px;
-  background: rgba(147, 197, 253, 0.16);
+  background: rgba(255, 255, 255, 0.12);
   border: 1px solid var(--glass-border);
   font-size: 0.88rem;
   text-transform: capitalize;
 }
-.chips span { color: var(--blue-200); font-weight: 700; }
+.chips span { font-weight: 700; opacity: 0.75; }

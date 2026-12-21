@@ -6,6 +6,7 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Profile from "./pages/Profile";
 import NotesPage from "./pages/NotesPage";
+import QuizPage from "./pages/QuizPage";
 
 function NotFound() {
   return (
@@ -36,6 +37,10 @@ export default function App() {
           <Route
             path="/notes"
             element={<ProtectedRoute><NotesPage /></ProtectedRoute>}
+          />
+          <Route
+            path="/quiz"
+            element={<ProtectedRoute><QuizPage /></ProtectedRoute>}
           />
           <Route path="*" element={<NotFound />} />
         </Routes>
